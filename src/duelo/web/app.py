@@ -141,6 +141,13 @@ def criar(banco: Banco | None = None, abrir=subprocess.Popen) -> FastAPI:
     def pagina():
         return FileResponse(ESTATICO / "index.html")
 
+    @app.middleware("http")
+    async def sem_pagina_velha(pedido, seguir):
+        """O navegador confere se há versão nova, em vez de usar a página guardada depois de uma atualização."""
+        resposta = await seguir(pedido)
+        resposta.headers.setdefault("Cache-Control", "no-cache")
+        return resposta
+
     app.mount("/", StaticFiles(directory=ESTATICO), name="static")
     return app
 

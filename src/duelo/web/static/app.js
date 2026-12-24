@@ -85,7 +85,7 @@ function telaJogar() {
   const s = $("#sensibilidade"); s.value = E.sensibilidade; $("#sens-valor").textContent = (+s.value).toFixed(1);
   s.oninput = () => { E.sensibilidade = +s.value; $("#sens-valor").textContent = (+s.value).toFixed(1); };
 }
-$("#jogar").onclick = async () => {
+$("#entrar").onclick = async () => {
   if (rodando) { await api("parar", {}); return acompanhar(); }
   $("#estado-jogo").textContent = "Abrindo o jogo.";
   try { situacao(await api("jogar", E)); } catch (e) { $("#estado-jogo").textContent = e.message; }
@@ -93,7 +93,7 @@ $("#jogar").onclick = async () => {
 function situacao(s) {
   const mudou = s.rodando !== rodando || (s.partida && `${s.partida.id}/${s.rodadas}` !== ultimaRodada);
   rodando = s.rodando; ultimaRodada = s.partida ? `${s.partida.id}/${s.rodadas}` : null;
-  $("#jogar").textContent = rodando ? "Fechar o jogo" : "Entrar no jogo";
+  $("#entrar").textContent = rodando ? "Fechar o jogo" : "Entrar no jogo";
   const p = s.partida;
   let t = "";
   if (s.erro) t = `O jogo não abriu: ${s.erro}`;

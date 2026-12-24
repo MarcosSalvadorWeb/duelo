@@ -207,7 +207,7 @@ def test_central(jogado):
     web.post("/api/parar")
     assert web.get("/api/aprendido?mapa=lua").status_code == 404
     assert web.post("/api/jogar", json={"mapa": "duna", "rodadas": 999}).status_code == 422
-    assert web.get("/").status_code == 200
+    assert web.get("/").headers["cache-control"] == "no-cache"  # página nova aparece logo depois de atualizar
 
 
 def test_opcoes_do_jogo():
