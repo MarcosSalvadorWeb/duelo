@@ -36,4 +36,4 @@ Aprender deu cerca de 7 pontos a mais de vitória (z ≈ 2,7, tratando as rodada
 
 - O boneco repete muito. Uma pessoa varia mais, e o ganho deve ser menor.
 - Nas medições anteriores, com a mira mais forte, a diferença ficou entre -7 e +3 pontos, dentro do erro. Prever bem só virou vitória depois de duas mudanças: ele passou a correr para chegar antes ao lugar da tocaia e a reagir mais rápido onde esperava você. A tabela acima é da versão final, numa configuração escolhida para dar espaço à diferença.
-- Os níveis Recruta, Veterano e Elite foram regulados contra o boneco, não contra pessoas.
+- Os níveis foram regulados contra o boneco, não contra pessoas. Com a atitude Cauteloso, no Duna, o Recruta venceu 69% das rodadas contra ele, o Veterano 92% e o Elite 99% (de 73 a 101 rodadas cada).
