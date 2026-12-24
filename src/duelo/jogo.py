@@ -48,7 +48,7 @@ class Nivel:
 
 
 NIVEIS = {
-    "recruta": Nivel("Recruta", 34, 640, 4, 45, .5, "Demora a reagir e erra bastante."),
+    "recruta": Nivel("Recruta", 42, 1000, 4, 35, .5, "Demora a reagir e erra bastante."),
     "veterano": Nivel("Veterano", 20, 340, 7, 72, .85, "Reage como um bom jogador e usa o que aprendeu."),
     "elite": Nivel("Elite", 11, 180, 11, 95, 1.0, "Rápido, preciso e explora os seus hábitos."),
 }
