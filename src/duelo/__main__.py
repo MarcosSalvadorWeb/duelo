@@ -1,36 +1,41 @@
-"""`python -m duelo jogar` abre um duelo seu contra o Caçador."""
+"""python -m duelo           abre a central no navegador
+python -m duelo partida   joga direto, com a última escolha feita na central"""
 
 import argparse
-import random
-from pathlib import Path
-
-from .agentes import Aleatorio, Cacador, Parado
-from .jogo import duelar
-from .mapa import ARMAS
-
-MAPAS = Path(__file__).resolve().parents[2] / "mapas"
-AGENTES = {"parado": Parado, "aleatorio": Aleatorio, "cacador": Cacador}
+import threading
+import webbrowser
 
 
 def main() -> None:
-    p = argparse.ArgumentParser(prog="duelo")
-    p.add_argument("comando", choices=["jogar", "medir"], help="jogar: você contra a IA; medir: IA contra IA")
-    p.add_argument("--mapa", choices=sorted(m.stem for m in MAPAS.glob("*.txt")), help="sorteado se não informar")
-    p.add_argument("--arma", choices=list(ARMAS), help="sorteada se não informar")
-    p.add_argument("--contra", choices=list(AGENTES), default="cacador")
-    p.add_argument("--segundos", type=int, default=120)
-    p.add_argument("--rodadas", type=int, default=5)
+    p = argparse.ArgumentParser(prog="duelo", description="Um contra um com bomba, no motor do DOOM, contra uma IA que aprende o seu jeito.")
+    p.add_argument("modo", nargs="?", choices=["central", "partida"], default="central")
+    p.add_argument("--porta", type=int, default=8100)
+    p.add_argument("--banco", help="arquivo de dados (padrão: ~/.local/share/duelo/duelo.db)")
+    p.add_argument("--sem-navegador", action="store_true")
     a = p.parse_args()
 
-    placar = [0, 0]
-    for rodada in range(a.rodadas):
-        mapa = MAPAS / f"{a.mapa or random.choice([m.stem for m in MAPAS.glob('*.txt')])}.txt"
-        primeiro = None if a.comando == "jogar" else Cacador(rodada)
-        r = duelar(mapa, (primeiro, AGENTES[a.contra]()), a.arma, a.segundos)
-        frags = [int(j["FRAGCOUNT"]) for j in r["jogadores"]]
-        if frags[0] != frags[1]:
-            placar[frags[1] > frags[0]] += 1
-        print(f"\nRodada {rodada + 1}, {r['mapa']}, {r['arma']}: {frags[0]} a {frags[1]}. Placar: {placar[0]} a {placar[1]}")
+    from .dados import Banco
+    from .plano import Personalidade
+
+    banco = Banco(a.banco)
+    if a.modo == "partida":
+        from .partida import jogar
+
+        e = banco.ler("escolha") or {}
+        extra = {k: e[k] for k in ("resolucao", "tela_cheia", "sensibilidade") if k in e}
+        jogar(banco, e.get("mapa", "duna"), e.get("nivel", "veterano"), e.get("atitude", "cauteloso"),
+              Personalidade(**e["personalidade"]) if "personalidade" in e else None, e.get("papel", 2), e.get("rodadas", 10), **extra)
+        return
+
+    import uvicorn
+
+    from .web.app import criar
+
+    endereco = f"http://127.0.0.1:{a.porta}"
+    print(f"Central do Duelo em {endereco}  (Ctrl+C para sair)")
+    if not a.sem_navegador:
+        threading.Timer(1.2, webbrowser.open, (endereco,)).start()
+    uvicorn.run(criar(banco), host="127.0.0.1", port=a.porta, log_level="warning")
 
 
 if __name__ == "__main__":

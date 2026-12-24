@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duelo</title>
+<link rel="icon" href="arte/icone.png">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <a class="marca" href="#jogar">DUELO</a>
+  <nav>
+    <a href="#jogar">Jogar</a>
+    <a href="#aprendeu">O que ele aprendeu</a>
+    <a href="#evolucao">Evolução</a>
+    <a href="#rodadas">Rodadas</a>
+  </nav>
+  <p id="aviso" role="status"></p>
+</header>
+
+<main>
+  <section id="tela-jogar" class="tela">
+    <div class="cena">
+      <div class="cena-texto">
+        <h1>Um contra um, com bomba</h1>
+        <p>Plante ou desarme. O adversário lembra dos seus caminhos e muda o plano a cada rodada.</p>
+        <button id="jogar" class="grande">Entrar no jogo</button>
+        <p id="estado-jogo"></p>
+      </div>
+      <img class="soldado" src="arte/rival.png" alt="">
+    </div>
+
+    <h2>Mapa</h2>
+    <div id="mapas" class="mapas" role="radiogroup" aria-label="Mapa"></div>
+
+    <div class="colunas">
+      <div>
+        <h2>Nível</h2>
+        <div id="niveis" class="opcoes" role="radiogroup" aria-label="Nível"></div>
+      </div>
+      <div>
+        <h2>Atitude</h2>
+        <div id="atitudes" class="opcoes" role="radiogroup" aria-label="Atitude"></div>
+      </div>
+      <div>
+        <h2>Personalidade</h2>
+        <p class="leve">A atitude ajusta estes botões. Mexa para criar a sua.</p>
+        <div id="botoes"></div>
+      </div>
+    </div>
+
+    <div class="colunas">
+      <div>
+        <h2>Partida</h2>
+        <label class="linha">Seu lado
+          <select id="papel"><option value="2">Troca na metade</option><option value="0">Sempre ataco</option><option value="1">Sempre defendo</option></select></label>
+        <label class="linha">Rodadas
+          <select id="rodadas-n"><option>6</option><option>10</option><option>16</option><option>24</option></select></label>
+      </div>
+      <div>
+        <h2>Janela do jogo</h2>
+        <label class="linha">Tamanho <select id="resolucao"></select></label>
+        <label class="linha">Tela cheia <input type="checkbox" id="tela-cheia"></label>
+        <label class="linha">Mouse <input type="range" id="sensibilidade" min="0.2" max="4" step="0.1"><output id="sens-valor"></output></label>
+      </div>
+      <div>
+        <h2>Teclas</h2>
+        <dl class="teclas">
+          <dt>W A S D</dt><dd>andar</dd><dt>Shift</dt><dd>correr</dd><dt>R</dt><dd>recarregar</dd>
+          <dt>E</dt><dd>segurar para plantar ou desarmar</dd><dt>B</dt><dd>abrir e fechar a loja</dd><dt>1 a 6</dt><dd>trocar de arma</dd>
+          <dt>Botão direito</dt><dd>luneta da Coral</dd><dt>Espaço, Ctrl</dt><dd>pular, agachar</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section id="tela-aprendeu" class="tela" hidden>
+    <div class="filtros">
+      <label>Mapa <select id="a-mapa"></select></label>
+      <div class="par" role="radiogroup" aria-label="Seu papel">
+        <button data-papel="ataca" role="radio">Quando você ataca</button>
+        <button data-papel="defende" role="radio">Quando você defende</button>
+      </div>
+    </div>
+    <div id="a-vazio" class="vazio" hidden></div>
+    <div id="a-corpo" class="aprendeu">
+      <figure>
+        <canvas id="a-tela"></canvas>
+        <figcaption>Azul: onde você passa mais tempo. Setas: para onde ele espera que você vá a partir de cada zona. Quanto mais grossa, mais certeza.</figcaption>
+      </figure>
+      <div>
+        <h2>O que ele diz de você</h2>
+        <ul id="frases"></ul>
+        <h2>O que ele já tentou</h2>
+        <table id="planos"><thead><tr><th>Plano</th><th>Vezes</th><th>Venceu</th><th>Aposta de vencer agora</th></tr></thead><tbody></tbody></table>
+        <h2>Memória</h2>
+        <p id="memoria-texto"></p>
+        <button id="esquecer" class="perigo">Esquecer tudo neste mapa</button>
+        <button id="lembrar" hidden>Recuperar o que ele esqueceu</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tela-evolucao" class="tela" hidden>
+    <div class="filtros"><label>Mapa <select id="e-mapa"></select></label></div>
+    <div id="e-vazio" class="vazio" hidden></div>
+    <div id="e-corpo">
+      <div id="numeros" class="numeros"></div>
+      <h2>Ele adivinha o seu próximo passo?</h2>
+      <p class="leve">Média das últimas 10 rodadas. A previsão é medida antes de ele aprender com a rodada. Se a linha azul fica acima da cinza, ele conhece você melhor do que o acaso.</p>
+      <div id="g-previsao" class="grafico"></div>
+      <h2>E isso faz ele vencer?</h2>
+      <p class="leve">Parte das rodadas vencidas por ele, nas últimas 10. Um losango marca as rodadas em que ele testou um plano novo.</p>
+      <div id="g-vitorias" class="grafico"></div>
+      <details><summary>Ver os números em tabela</summary><table id="e-tabela"><thead><tr><th>Rodada</th><th>Mapa</th><th>Você</th><th>Plano dele</th><th>Resultado</th><th>Previsão</th><th>Acaso</th></tr></thead><tbody></tbody></table></details>
+    </div>
+  </section>
+
+  <section id="tela-rodadas" class="tela" hidden>
+    <div class="filtros"><label>Partida <select id="r-partida"></select></label><div id="r-lista" class="fichas" role="radiogroup" aria-label="Rodada"></div></div>
+    <div id="r-vazio" class="vazio" hidden></div>
+    <div id="r-corpo" class="aprendeu">
+      <figure>
+        <canvas id="r-tela"></canvas>
+        <div class="tempo"><button id="r-tocar">Tocar</button><input type="range" id="r-tempo" min="0" value="0" aria-label="Momento da rodada"><output id="r-relogio"></output></div>
+        <figcaption><i class="cor voce"></i> você <i class="cor rival"></i> rival <i class="cor crenca"></i> zona onde ele achava que você estava</figcaption>
+      </figure>
+      <div>
+        <h2 id="r-titulo"></h2>
+        <p id="r-resumo"></p>
+        <h2>O que ele pensou</h2>
+        <ol id="r-diario"></ol>
+        <h2>Planos que ele pesou</h2>
+        <table id="r-opcoes"><thead><tr><th>Plano</th><th>Chance que ele dava</th></tr></thead><tbody></tbody></table>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="dica" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

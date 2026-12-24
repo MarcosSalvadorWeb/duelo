@@ -1,1 +1,1 @@
-"""Duelo: 1x1 no estilo DOOM, com mapas próprios, arma sorteada e IA treinável."""
+"""Duelo: um contra um com bomba no motor do DOOM, contra uma IA que aprende o seu jeito."""

@@ -1,0 +1,43 @@
+nome Porto
+descricao Cais ao entardecer: contêineres, armazém no centro e muita quina.
+luz 184
+zona Cais sul 15 20
+zona Canto sudoeste 5 22
+zona Canto sudeste 26 22
+zona Oeste 5 14
+zona Leste 26 14
+zona Local A 4 7
+zona Local B 26 7
+zona Corredor oeste 8 13
+zona Corredor leste 23 13
+zona Armazém 15 11
+zona Porta sul 15 16
+zona Cais norte 15 3
+zona Noroeste 9 2
+zona Nordeste 22 2
+
+=============%%%%%%=============
+======,r,,,,,,,,,,,,,,,,,,,,,,,=
+======,,,,,,,,,,D,,,,,,,,,,,,,r=
+======,,m,,,C,,,,,,,C,,n,,,,,,,=
+=,,,,,,,m,,,,,,,,,,,,,,n,,,,,,,=
+=,a,,,,,m,,mmm,C,,nnn,,n,,,,,b,=
+=,,AAAA,m,,,,,,,,,,,,,,n,BBBB,,=
+=,,AAAA,m,,,,,,,,,,,,,,n,BBBB,,=
+=,,AAAA,,,=====ii=====,,,BBBB,,=
+=,,AAAA,,a=====ii=====b,,BBBB,,=
+=k,,,c,,,,==riiiiiie==,,,,c,,,k=
+=,,,,,,,,,iiiiciii$iii,,,,,,,,,=
+=nnnn,,m,,iii$iiiciiii,,n,,mmmm=
+=,,,,,,m,,==siiikiii==,,n,,,,,,=
+=,,,,,,m,$=====ii=====$,n,,,,,,=
+=,,,,,,m,,=====ii=====,,n,,,,,,=
+=,,m,,,m,,,,,,,,,,,,,,,,n,,,n,,=
+=,,m,,,,,,,,c,nnnn,,,,,,,,,,n,,=
+=$,m,s,,,,,nnnn,,,mmmm,,,,e,n,$=
+=,,m,,,,,,,,,,,,c,,,,,,,,,,,n,,=
+=,,m,,C,,c,,,,,,,,,,,,c,,C,,n,,=
+=,,,,,,,,,,,,,,T,,,,,,,,,,,,,,,=
+=r,,,,,,,,,,,,,,,,,,,,,,,,,,,,r=
+=,,,,,,,,,,,,%%%%%%,,,,,,,,,,,,=
+================================

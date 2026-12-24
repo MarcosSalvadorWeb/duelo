@@ -5,3 +5,7 @@ __pycache__/
 _vizdoom*
 modelos/
 gravacoes/
+build/
+dist/
+*.db
+*.db-*

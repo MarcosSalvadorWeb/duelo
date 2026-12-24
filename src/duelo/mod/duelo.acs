@@ -1,0 +1,399 @@
+// As regras do jogo: rodadas, loja, bomba, placar e o corpo do adversário.
+// A cabeça dele fica no Python, que manda ordens pelo script 900 e lê as
+// variáveis globais abaixo.
+#library "duelo"
+#include "zcommon.acs"
+
+//@ARSENAL
+
+#define COMPRA 0
+#define VALENDO 1
+#define FIM_RODADA 2
+#define FIM_JOGO 3
+#define RIVAL 500
+#define TID_BOMBA 600
+
+// O que o Python lê (GameVariable.USER1 em diante).
+global int 1:gFase;        global int 2:gRodada;      global int 3:gPlacarJogador; global int 4:gPlacarRival;
+global int 5:gRelogio;     global int 6:gJx;          global int 7:gJy;            global int 8:gJang;
+global int 9:gJvida;       global int 10:gRx;         global int 11:gRy;           global int 12:gRang;
+global int 13:gRvida;      global int 14:gRvendo;     global int 15:gBomba;        global int 16:gBx;
+global int 17:gBy;         global int 18:gBtempo;     global int 19:gOuviu;        global int 20:gOx;
+global int 21:gOy;         global int 22:gDinheiro;   global int 23:gJarma;        global int 24:gCompras;
+global int 25:gEvento;     global int 26:gEvTipo;     global int 27:gEvValor;      global int 28:gReliquias;
+global int 29:gVencedor;   global int 30:gMotivo;     global int 31:gJataca;       global int 32:gRarma;
+global int 33:gRusa;       global int 34:gJusa;       global int 35:gQuadro;       global int 36:gRcego;
+global int 37:gJcorre;     global int 38:gVistoX;     global int 39:gVistoY;       global int 40:gRacertou;
+
+// Ajustes da partida, mandados pelo Python no começo.
+int pronto, papel, rodadas, reacao = 15, erro = 300, giro = 9, cadencia = 100;
+// Ordens do cérebro.
+int alvoX, alvoY, modo, olhar;
+int rvArma = 1, rvPente, rvEspera, rvRecarga, rvVendo, rvAnimado, rvPasso, rvColete;
+int loja, progresso, vivoDesde, travado, mataram;
+
+function int menor(int a, int b) { if (a < b) return a; return b; }
+function int maior(int a, int b) { if (a > b) return a; return b; }
+function int modulo(int a) { if (a < 0) return -a; return a; }
+
+function int dist(int x1, int y1, int x2, int y2) {
+    int dx = modulo(x1 - x2), dy = modulo(y1 - y2);
+    return VectorLength(dx << 16, dy << 16) >> 16;
+}
+
+function void evento(int tipo, int valor) { gEvento++; gEvTipo = tipo; gEvValor = valor; }
+
+function void ouvir(int x, int y, int alcance) {
+    if (gFase == VALENDO && dist(x, y, gRx, gRy) < alcance) { gOuviu++; gOx = x; gOy = y; }
+}
+
+function void ganhar(int quanto) { gDinheiro = menor(D_MAXIMO, gDinheiro + quanto); }
+
+function void tirarFortes(void) {
+    for (int i = 4; i <= 8; i++) { TakeInventory(A_CLASSE[i], 1); TakeInventory(A_PENTES[i], 999); TakeInventory(A_RESERVAS[i], 999); }
+}
+
+function void encher(int i) { GiveInventory(A_PENTES[i], 999); GiveInventory(A_RESERVAS[i], 999); }
+
+function int armaNaMao(void) {
+    for (int i = 1; i <= 8; i++) if (CheckWeapon(A_CLASSE[i])) return i;
+    return 0;
+}
+
+// --- ordens do Python ---
+
+script 900 (int x, int y, int m, int o) NET { alvoX = x; alvoY = y; modo = m; olhar = o; }
+
+script 901 (int arma, int colete, int lanca) NET {
+    if (arma) { rvArma = arma; rvPente = A_PENTE[arma]; rvRecarga = 0; gRarma = arma; }
+    if (colete >= 0) rvColete = colete;
+    if (lanca && GetActorProperty(RIVAL, APROP_Health) > 0) {
+        str tipo = "LancadaGranadaHe";
+        if (lanca == 2) tipo = "LancadaGranadaFumaca";
+        if (lanca == 3) tipo = "LancadaGranadaClarao";
+        SpawnProjectile(RIVAL, tipo, gRang * 256 / 360, 150, 40, 1, 0);
+        PlaySound(RIVAL, "duelo/pino", CHAN_ITEM);
+    }
+}
+
+script 902 (int p, int r, int a, int b) NET { papel = p; rodadas = r; reacao = a; erro = b; }
+script 903 (int g, int c, int comeca) NET { giro = g; cadencia = c; if (comeca) pronto = 1; }
+
+script 904 (int r) NET { gReliquias = r; }
+// Reage mais rápido e com a mira mais firme onde esperava você.
+script 905 (int r, int e) NET { if (rvVendo == 0) { reacao = r; erro = e; } }
+
+// --- loja ---
+
+script 920 (void) NET { if (gFase == COMPRA || (gFase == VALENDO && gQuadro - vivoDesde < 350)) { loja = !loja; } else loja = 0; }
+
+script 921 (int n) NET {
+    if (!loja) terminate;
+    int preco, ok;
+    if (n >= 1 && n <= 6) {
+        preco = A_PRECO[n];
+        if (gDinheiro >= preco && !CheckInventory(A_CLASSE[n])) {
+            if (n <= 3) { for (int i = 1; i <= 3; i++) { TakeInventory(A_CLASSE[i], 1); TakeInventory(A_PENTES[i], 999); TakeInventory(A_RESERVAS[i], 999); } }
+            else tirarFortes();
+            GiveInventory(A_CLASSE[n], 1); encher(n); SetWeapon(A_CLASSE[n]); ok = 1;
+        }
+    } else if (n == 7 && !CheckInventory("GranadaHe")) { preco = 300; if (gDinheiro >= preco) { GiveInventory("GranadaHe", 1); ok = 1; } }
+    else if (n == 8 && !CheckInventory("GranadaFumaca")) { preco = 300; if (gDinheiro >= preco) { GiveInventory("GranadaFumaca", 1); ok = 1; } }
+    else if (n == 9 && !CheckInventory("GranadaClarao")) { preco = 200; if (gDinheiro >= preco) { GiveInventory("GranadaClarao", 1); ok = 1; } }
+    else if (n == 0 && CheckInventory("Armor") < 100) { preco = PRECO_COLETE; if (gDinheiro >= preco) { GiveInventory("Colete", 1); ok = 1; } }
+    if (ok) { gDinheiro -= preco; if (n > 0) gCompras |= 1 << n; else gCompras |= 1; LocalAmbientSound("duelo/compra", 110); evento(1, n); }
+    else LocalAmbientSound("duelo/nega", 110);
+}
+
+// --- o que as armas e os itens avisam ---
+
+script 930 (int arma) { evento(2, arma); ouvir(gJx, gJy, 3000); }
+script 931 (int n) { evento(3, n); }
+
+script 932 (void) {  // clarão: cega quem está olhando para ele
+    int x = GetActorX(0) >> 16, y = GetActorY(0) >> 16, tid = UniqueTID();
+    Thing_ChangeTID(0, tid);
+    int a = VectorAngle((x - gRx) << 16, (y - gRy) << 16) * 360 >> 16;
+    int d = modulo((a - gRang + 540) % 360 - 180);
+    if (dist(x, y, gRx, gRy) < 1100 && d < 80 && CheckSight(tid, RIVAL, 0)) gRcego = 110;
+    SetActivatorToTarget(0);
+    SetActivator(1000);
+    a = VectorAngle((x - gJx) << 16, (y - gJy) << 16) * 360 >> 16;
+    d = modulo((a - gJang + 540) % 360 - 180);
+    if (dist(x, y, gJx, gJy) < 1100 && d < 75 && CheckSight(1000, tid, 0)) { FadeRange(255, 255, 255, 1.0, 255, 255, 255, 0.0, 3.0); }
+}
+
+script 933 (void) { ganhar(150); evento(4, 0); }
+
+script 934 (void) {  // relíquia: qual delas?
+    int melhor = 0, md = 99999;
+    for (int i = 0; i < 5; i++) { int d = dist(gJx, gJy, GetActorX(10 + i) >> 16, GetActorY(10 + i) >> 16); if (d < md) { md = d; melhor = i; } }
+    gReliquias |= 1 << melhor; evento(5, melhor);
+    SetHudSize(1280, 720, 1); SetFont("FGRANDE");
+    HudMessage(s:"Relíquia encontrada"; HUDMSG_FADEOUT, 40, CR_YELLOW, 640.4, 210.0, 2.0, 0.6);
+}
+
+// --- adversário ---
+
+function int naFumaca(int x1, int y1, int x2, int y2) {
+    // A linha de visão passa perto de alguma nuvem?
+    int n = ThingCount(T_NONE, 700);
+    if (n == 0) return 0;
+    for (int i = 1; i < 16; i++) {
+        int x = x1 + (x2 - x1) * i / 16, y = y1 + (y2 - y1) * i / 16;
+        if (dist(x, y, GetActorX(700) >> 16, GetActorY(700) >> 16) < 95) return 1;
+    }
+    return 0;
+}
+
+function void corpoDoRival(void) {
+    gRvida = GetActorProperty(RIVAL, APROP_Health);
+    if (gRvida <= 0) { gRvendo = 0; return; }
+    gRx = GetActorX(RIVAL) >> 16; gRy = GetActorY(RIVAL) >> 16;
+    int ang = GetActorAngle(RIVAL);
+    if (gRcego > 0) gRcego--;
+
+    // Visão: linha livre, dentro do campo de visão, sem fumaça e sem clarão.
+    int dx = GetActorX(0) - GetActorX(RIVAL), dy = GetActorY(0) - GetActorY(RIVAL);
+    int d = VectorLength(dx, dy) >> 16, para = VectorAngle(dx, dy);
+    int desvio = modulo(((para - ang + 1.5) & 0xFFFF) - 0.5);
+    int ve = gJvida > 0 && gRcego == 0 && d < 2600 && desvio < 0.16 && CheckSight(RIVAL, 1000, 0) && !naFumaca(gRx, gRy, gJx, gJy);
+    if (ve) { rvVendo++; gVistoX = gJx; gVistoY = gJy; } else rvVendo = maior(0, rvVendo - 2);
+    gRvendo = ve && rvVendo > reacao / 2;
+
+    // Mira ou olhar, com velocidade de giro limitada.
+    int quer = olhar * 65536 / 360;
+    if (gRvendo) quer = para;
+    int falta = ((quer - ang + 1.5) & 0xFFFF) - 0.5, passo = giro * 65536 / 360;
+    if (falta > passo) falta = passo;
+    if (falta < -passo) falta = -passo;
+    ang = (ang + falta) & 0xFFFF;
+    SetActorAngle(RIVAL, ang);
+    gRang = ang * 360 >> 16;
+
+    // Movimento.
+    int vx = (alvoX - gRx), vy = (alvoY - gRy), falta2 = VectorLength(vx << 16, vy << 16) >> 16;
+    int corre = modo & 1, vel = 6.2;
+    if (corre) vel = 11.2;
+    if (gFase != VALENDO || gRusa > 0 || falta2 < 6) vel = 0;
+    if (vel) { int dir = VectorAngle(vx << 16, vy << 16); SetActorVelocity(RIVAL, FixedMul(vel, cos(dir)), FixedMul(vel, sin(dir)), 0, false, false); }
+    else SetActorVelocity(RIVAL, 0, 0, 0, false, false);
+    if (vel && !rvAnimado) { SetActorState(RIVAL, "Andar"); rvAnimado = 1; }
+    if (!vel && rvAnimado) { SetActorState(RIVAL, "Spawn"); rvAnimado = 0; }
+    if (corre && vel) { rvPasso++; if (rvPasso % 11 == 0) PlaySound(RIVAL, "duelo/passo", CHAN_BODY, 0.8); }
+
+    // Tiro.
+    if (rvEspera > 0) rvEspera--;
+    if (rvRecarga > 0) { rvRecarga--; if (rvRecarga == 0) rvPente = A_PENTE[rvArma]; }
+    else if (rvPente <= 0 || ((modo & 4) && rvPente < A_PENTE[rvArma])) { rvRecarga = A_RECARGA[rvArma]; PlaySound(RIVAL, "duelo/recarga", CHAN_WEAPON); }
+    else if (gFase == VALENDO && ve && rvVendo > reacao && rvEspera == 0 && gRusa == 0 && desvio < 0.04) {
+        // O erro diminui conforme ele acompanha o alvo e cresce se você ou ele correm.
+        int e = erro * 100 / menor(190, 100 + rvVendo) + A_ABERTURA[rvArma] + gJcorre * 90;
+        if (vel) e += 110;
+        int desvioTiro = (Random(-e, e) + Random(-e, e)) * 65536 / 72000;
+        int dz = GetActorZ(0) + 28.0 - GetActorZ(RIVAL) - 36.0;
+        int inclina = -VectorAngle(d << 16, dz) + (Random(-e, e) + Random(-e, e)) * 65536 / 110000;
+        int antes = GetActorProperty(0, APROP_Health);
+        LineAttack(RIVAL, para + desvioTiro, inclina, A_DANO[rvArma], "Faisca", "Bala", 3000.0);
+        if (GetActorProperty(0, APROP_Health) < antes) gRacertou++;
+        PlaySound(RIVAL, A_SOM[rvArma], CHAN_WEAPON);
+        SetActorState(RIVAL, "Missile"); rvAnimado = 0;
+        rvPente--; rvEspera = maior(1, A_INTERVALO[rvArma] * 100 / cadencia);
+        if (rvPente % 5 == 0 && d > 700) rvEspera += 12;
+    }
+}
+
+// --- bomba ---
+
+function int noSitio(int x, int y) {
+    if (modulo(x - (GetActorX(3) >> 16)) < 200 && modulo(y - (GetActorY(3) >> 16)) < 200) return 1;
+    if (modulo(x - (GetActorX(4) >> 16)) < 200 && modulo(y - (GetActorY(4) >> 16)) < 200) return 2;
+    return 0;
+}
+
+function void plantar(int quem, int x, int y) {
+    gBomba = 1; gBx = x; gBy = y; gBtempo = 40 * 35;
+    SpawnForced("BombaPlantada", x << 16, y << 16, GetActorZ(quem), TID_BOMBA, 0);
+    AmbientSound("duelo/plantou", 127);
+    evento(6, noSitio(x, y));
+    if (quem == 0) ganhar(P_BOMBA);
+}
+
+function void bomba(void) {
+    int usa = GetPlayerInput(-1, INPUT_BUTTONS) & BT_USE;
+    int parado = modulo(GetActorVelX(0)) + modulo(GetActorVelY(0)) < 1.5;
+    int precisa = 0;
+    gJusa = 0;
+    if (gBomba == 0 && gJataca && usa && noSitio(gJx, gJy) && gJvida > 1) precisa = 105;
+    if (gBomba == 1 && !gJataca && usa && dist(gJx, gJy, gBx, gBy) < 80 && gJvida > 1) precisa = 175;
+    if (precisa && parado) {
+        progresso++; gJusa = progresso * 100 / precisa;
+        if (progresso >= precisa) { progresso = 0; if (gBomba == 0) plantar(0, gJx, gJy); else { gBomba = 2; ganhar(P_BOMBA); } }
+    } else progresso = 0;
+
+    precisa = 0;
+    if ((modo & 2) && gRvida > 0 && !gRvendo) {
+        if (gBomba == 0 && !gJataca && noSitio(gRx, gRy)) precisa = 105;
+        if (gBomba == 1 && gJataca && dist(gRx, gRy, gBx, gBy) < 90) precisa = 175;
+    }
+    if (precisa) {
+        gRusa++;
+        if (gRusa == 1 || gRusa % 35 == 0) PlaySound(RIVAL, "duelo/recarga", CHAN_ITEM, 0.7);
+        if (gRusa >= precisa) { gRusa = 0; if (gBomba == 0) plantar(RIVAL, gRx, gRy); else gBomba = 2; }
+    } else gRusa = 0;
+
+    if (gBomba == 1) {
+        gBtempo--;
+        int ritmo = maior(6, gBtempo / 35);
+        if (gBtempo % ritmo == 0) PlaySound(TID_BOMBA, "duelo/bip", CHAN_BODY, 1.0, 0, 0.6);
+        if (gBtempo <= 0) {
+            gBomba = 3;
+            SpawnForced("ExplosaoFinal", gBx << 16, gBy << 16, GetActorZ(TID_BOMBA) + 10.0, 0, 0);
+            if (dist(gJx, gJy, gBx, gBy) < 700) DamageThing(200, 0);
+            if (dist(gRx, gRy, gBx, gBy) < 700) Thing_Damage(RIVAL, 200, 0);
+        }
+    }
+}
+
+// --- rodada ---
+
+function void prepararRodada(int perdeuTudo) {
+    gRodada++;
+    gJataca = papel == 0;
+    if (papel == 2) gJataca = gRodada <= rodadas / 2;
+    gBomba = 0; gBtempo = 0; gOuviu = 0; gRvendo = 0; gRusa = 0; gJusa = 0; gRcego = 0; gCompras = 0; gVencedor = 0; gMotivo = 0; gRacertou = 0;
+    progresso = 0; rvVendo = 0; rvRecarga = 0; rvAnimado = 0; loja = 1; mataram = 0;
+    Thing_Remove(TID_BOMBA); Thing_Remove(RIVAL); Thing_Remove(700); Thing_Remove(120);
+
+    // Troca de lado: todo mundo recomeça do zero, como na primeira rodada.
+    if (gRodada == 1 || (papel == 2 && gRodada == rodadas / 2 + 1)) { perdeuTudo = 1; gDinheiro = D_INICIAL; }
+    if (perdeuTudo) { ClearInventory(); GiveInventory("ArmaFaca", 1); GiveInventory(A_CLASSE[1], 1); SetWeapon(A_CLASSE[1]); }
+    for (int i = 1; i <= 8; i++) if (CheckInventory(A_CLASSE[i])) encher(i);
+    SetActorProperty(0, APROP_Health, 100);
+    SetPlayerProperty(0, 1, PROP_BUDDHA);
+    SetPlayerProperty(0, 1, PROP_FROZEN);
+    travado = 1;
+
+    int meu = 2, dele = 1;
+    if (gJataca) { meu = 1; dele = 2; }
+    SetActorVelocity(0, 0, 0, 0, false, false);
+    SetActorPosition(0, GetActorX(meu), GetActorY(meu), GetActorFloorZ(meu), 0);
+    SetActorAngle(0, GetActorAngle(meu)); SetActorPitch(0, 0);
+    str tipo = "RivalAtacante";
+    if (gJataca) tipo = "RivalDefensor";
+    SpawnForced(tipo, GetActorX(dele), GetActorY(dele), GetActorFloorZ(dele), RIVAL, GetActorAngle(dele) >> 8);
+    gRx = GetActorX(dele) >> 16; gRy = GetActorY(dele) >> 16; alvoX = gRx; alvoY = gRy; modo = 0; olhar = GetActorAngle(dele) * 360 >> 16;
+
+    // Itens do mapa voltam a cada rodada.
+    int t;
+    for (t = 20; t < 24; t++) SpawnSpotForced("ArmaEscopeta", t, 120, 0);
+    for (t = 24; t < 28; t++) SpawnSpotForced("ArmaEscorpiao", t, 120, 0);
+    for (t = 30; t < 40; t++) SpawnSpotForced("Moeda", t, 120, 0);
+    for (t = 40; t < 46; t++) SpawnSpotForced("Kit", t, 120, 0);
+    for (t = 0; t < 5; t++) if (!(gReliquias & (1 << t))) SpawnSpotForced("Reliquia", 10 + t, 120, 0);
+    gFase = COMPRA; gRelogio = 9 * 35;
+}
+
+function void encerrar(int jogadorVenceu, int motivo) {
+    // Motivos: 1 abate, 2 bomba explodiu, 3 bomba desarmada, 4 tempo esgotado.
+    gFase = FIM_RODADA; gRelogio = 4 * 35; gMotivo = motivo;
+    if (jogadorVenceu) { gVencedor = 1; gPlacarJogador++; ganhar(P_VITORIA); LocalAmbientSound("duelo/vitoria", 100); }
+    else { gVencedor = 2; gPlacarRival++; ganhar(P_DERROTA); LocalAmbientSound("duelo/derrota", 100); }
+    loja = 0;
+    if (gJvida <= 1) { mataram = 1; SetPlayerProperty(0, 1, PROP_TOTALLYFROZEN); FadeRange(120, 10, 0, 0.6, 60, 0, 0, 0.45, 2.0); }
+}
+
+script 1 ENTER {
+    Thing_ChangeTID(0, 1000);
+    SetPlayerProperty(0, 1, PROP_TOTALLYFROZEN);
+    while (!pronto) { Delay(1); }
+    SetPlayerProperty(0, 0, PROP_TOTALLYFROZEN);
+    prepararRodada(1);
+    while (gFase != FIM_JOGO) {
+        gQuadro++; gRelogio--;
+        gJx = GetActorX(0) >> 16; gJy = GetActorY(0) >> 16; gJang = GetActorAngle(0) * 360 >> 16;
+        gJvida = GetActorProperty(0, APROP_Health); gJarma = armaNaMao();
+        int v = VectorLength(GetActorVelX(0), GetActorVelY(0));
+        gJcorre = v > 8.0;
+        if (gJcorre && gQuadro % 11 == 0 && gFase == VALENDO) { PlaySound(0, "duelo/passo", CHAN_BODY, 0.35); ouvir(gJx, gJy, 900); }
+        SetActorProperty(RIVAL, APROP_DamageFactor, 1.0 - rvColete * 0.4);
+        corpoDoRival();
+
+        if (gFase == COMPRA && gRelogio <= 0) {
+            gFase = VALENDO; gRelogio = 100 * 35; vivoDesde = gQuadro; travado = 0; loja = 0;
+            SetPlayerProperty(0, 0, PROP_FROZEN);
+        } else if (gFase == VALENDO) {
+            if (loja && gQuadro - vivoDesde > 350) loja = 0;
+            bomba();
+            if (gRvida <= 0 && !mataram) { mataram = 1; ganhar(P_ABATE); evento(7, gJarma); }
+            if (gBomba == 3) encerrar(gJataca, 2);
+            else if (gBomba == 2) encerrar(!gJataca, 3);
+            else if (gJvida <= 1) { if (gBomba == 1 && gJataca) { if (gRvida <= 0) encerrar(1, 2); else encerrar(0, 1); } else encerrar(0, 1); }
+            else if (gRvida <= 0 && !(gBomba == 1 && !gJataca)) encerrar(1, 1);
+            else if (gRelogio <= 0 && gBomba == 0) encerrar(!gJataca, 4);
+        } else if (gFase == FIM_RODADA && gRelogio <= 0) {
+            SetPlayerProperty(0, 0, PROP_TOTALLYFROZEN); FadeTo(0, 0, 0, 0.0, 0.3);
+            int maioria = rodadas / 2 + 1;
+            if (gPlacarJogador >= maioria || gPlacarRival >= maioria || gRodada >= rodadas) gFase = FIM_JOGO;
+            else prepararRodada(gJvida <= 1);
+        }
+        Delay(1);
+    }
+    SetPlayerProperty(0, 1, PROP_TOTALLYFROZEN);
+}
+
+// --- tela ---
+
+script 2 ENTER {
+    while (1) {
+        SetHudSize(1280, 720, 1);
+        if (loja && gFase <= VALENDO) {
+            SetFont("LOJA"); HudMessage(s:"A"; HUDMSG_PLAIN, 90, CR_UNTRANSLATED, 640.4, 330.0, 0.05);
+            SetFont("FGRANDE"); HudMessage(s:"Você tem $", d:gDinheiro; HUDMSG_PLAIN, 89, CR_GREEN, 640.4, 90.0, 0.05);
+        } else if (gFase == VALENDO) {
+            if (!CheckInventory("Luneta") && gJarma != 6) { SetFont("MIRA"); HudMessage(s:"A"; HUDMSG_PLAIN, 80, CR_UNTRANSLATED, 640.4, 360.0, 0.05); }
+            if (CheckInventory("Luneta")) { SetFont("MIRA"); HudMessage(s:"A"; HUDMSG_PLAIN, 80, CR_UNTRANSLATED, 640.4, 360.0, 0.05); }
+        }
+        // Placar e relógio.
+        SetFont("FGRANDE");
+        int s = maior(0, gRelogio) / 35, cor = CR_WHITE;
+        if (gBomba == 1) { s = gBtempo / 35; cor = CR_RED; }
+        HudMessage(d:s / 60, s:":", d:(s % 60) / 10, d:s % 10; HUDMSG_PLAIN, 70, cor, 640.4, 30.0, 0.05);
+        HudMessage(d:gPlacarJogador; HUDMSG_PLAIN, 71, CR_GREEN, 560.4, 30.0, 0.05);
+        HudMessage(d:gPlacarRival; HUDMSG_PLAIN, 72, CR_ORANGE, 720.4, 30.0, 0.05);
+        SetFont("FMEDIA");
+        HudMessage(s:"você"; HUDMSG_PLAIN, 73, CR_GREEN, 520.2, 30.0, 0.05);
+        HudMessage(s:"rival"; HUDMSG_PLAIN, 74, CR_ORANGE, 744.1, 30.0, 0.05);
+        // Vida, colete, dinheiro e munição.
+        SetFont("FGRANDE");
+        cor = CR_WHITE; if (gJvida <= 30) cor = CR_RED;
+        HudMessage(s:"+", d:maior(0, gJvida - (gJvida == 1)); HUDMSG_PLAIN, 60, cor, 40.1, 690.2, 0.05);
+        HudMessage(s:"$", d:gDinheiro; HUDMSG_PLAIN, 62, CR_GREEN, 40.1, 640.2, 0.05);
+        SetFont("FMEDIA");
+        if (CheckInventory("Armor")) HudMessage(s:"colete ", d:CheckInventory("Armor"); HUDMSG_PLAIN, 61, CR_CYAN, 170.1, 686.2, 0.05);
+        if (gJarma) {
+            SetFont("FGRANDE"); HudMessage(d:CheckInventory(A_PENTES[gJarma]), s:" / ", d:CheckInventory(A_RESERVAS[gJarma]); HUDMSG_PLAIN, 63, CR_WHITE, 1240.2, 690.2, 0.05);
+            SetFont("FMEDIA"); HudMessage(s:A_NOME[gJarma]; HUDMSG_PLAIN, 64, CR_YELLOW, 1240.2, 646.2, 0.05);
+        }
+        // Avisos.
+        SetFont("FMEDIA");
+        if (gFase == COMPRA) {
+            if (gJataca) HudMessage(s:"Você ataca: plante a bomba em A ou B, segurando E"; HUDMSG_PLAIN, 50, CR_WHITE, 640.4, 590.0, 0.05);
+            else HudMessage(s:"Você defende: impeça a bomba. Se ela for plantada, segure E para desarmar"; HUDMSG_PLAIN, 50, CR_WHITE, 640.4, 590.0, 0.05);
+        } else if (gFase == VALENDO) {
+            if (gJusa) { HudMessage(s:"Segure E: ", d:gJusa, s:"%"; HUDMSG_PLAIN, 50, CR_GREEN, 640.4, 470.0, 0.05); }
+            else if (gBomba == 0 && gJataca && noSitio(gJx, gJy)) HudMessage(s:"Pare e segure E para plantar"; HUDMSG_PLAIN, 50, CR_YELLOW, 640.4, 470.0, 0.05);
+            else if (gBomba == 1 && !gJataca && dist(gJx, gJy, gBx, gBy) < 80) HudMessage(s:"Pare e segure E para desarmar"; HUDMSG_PLAIN, 50, CR_YELLOW, 640.4, 470.0, 0.05);
+            if (gBomba == 1) HudMessage(s:"Bomba plantada"; HUDMSG_PLAIN, 51, CR_RED, 640.4, 66.0, 0.05);
+        } else if (gFase >= FIM_RODADA) {
+            SetFont("FGRANDE");
+            if (gFase == FIM_JOGO) { if (gPlacarJogador > gPlacarRival) HudMessage(s:"Você venceu a partida"; HUDMSG_PLAIN, 52, CR_GREEN, 640.4, 260.0, 0.05); else if (gPlacarJogador == gPlacarRival) HudMessage(s:"Empate"; HUDMSG_PLAIN, 52, CR_YELLOW, 640.4, 260.0, 0.05); else HudMessage(s:"O rival venceu a partida"; HUDMSG_PLAIN, 52, CR_ORANGE, 640.4, 260.0, 0.05); }
+            else if (gVencedor == 1) HudMessage(s:"Rodada sua"; HUDMSG_PLAIN, 52, CR_GREEN, 640.4, 260.0, 0.05);
+            else HudMessage(s:"Rodada do rival"; HUDMSG_PLAIN, 52, CR_ORANGE, 640.4, 260.0, 0.05);
+            SetFont("FMEDIA");
+            str m = "por abate"; if (gMotivo == 2) m = "a bomba explodiu"; if (gMotivo == 3) m = "a bomba foi desarmada"; if (gMotivo == 4) m = "o tempo acabou";
+            HudMessage(s:m; HUDMSG_PLAIN, 53, CR_WHITE, 640.4, 304.0, 0.05);
+        }
+        Delay(1);
+    }
+}
